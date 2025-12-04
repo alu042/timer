@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timer</title>
+  <style>
+    :root {
+      --bg-normal: #1a1a2e;
+      --text-normal: #eaeaea;
+      --bg-warning: #f39c12;
+      --text-warning: #1a1a2e;
+      --bg-critical: #c0392b;
+      --text-critical: #ffffff;
+      --bg-expired: #e74c3c;
+      --accent: #3498db;
+      --panel-bg: #16213e;
+      --panel-border: #0f3460;
+      --btn-bg: #0f3460;
+      --btn-hover: #1a4a7a;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-normal);
+      color: var(--text-normal);
+      min-height: 100vh;
+      transition: background-color 0.5s ease, color 0.5s ease;
+      overflow: hidden;
+    }
+
+    body.warning {
+      background: var(--bg-warning);
+      color: var(--text-warning);
+    }
+
+    body.critical {
+      background: var(--bg-critical);
+      color: var(--text-critical);
+    }
+
+    body.expired {
+      animation: flash 1s ease-in-out 3;
+      background: var(--bg-expired);
+      color: var(--text-critical);
+    }
+
+    @keyframes flash {
+      0%, 100% { background: var(--bg-expired); }
+      50% { background: #ffffff; color: var(--bg-expired); }
+    }
+
+    .timer-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+
+    .settings-btn {
+      position: fixed;
+      top: 1.5rem;
+      left: 1.5rem;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 1.5rem;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: opacity 0.2s;
+      z-index: 100;
+      padding: 0.5rem;
+    }
+
+    .settings-btn:hover {
+      opacity: 1;
+    }
+
+    .timer-display {
+      font-size: clamp(6rem, 25vw, 20rem);
+      font-weight: 200;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .timer-display.overtime {
+      font-size: clamp(4rem, 18vw, 14rem);
+    }
+
+    .timer-display.overtime::before {
+      content: "+";
+    }
+
+    .play-pause-btn {
+      margin-top: 2rem;
+      background: transparent;
+      border: 2px solid currentColor;
+      color: inherit;
+      font-size: 1.5rem;
+      width: 4rem;
+      height: 4rem;
+      border-radius: 50%;
+      cursor: pointer;
+      opacity: 0.6;
+      transition: opacity 0.2s, transform 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .play-pause-btn:hover {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+
+    .settings-panel {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 280px;
+      max-width: 85vw;
+      height: 100vh;
+      background: var(--panel-bg);
+      border-right: 1px solid var(--panel-border);
+      transform: translateX(-100%);
+      transition: transform 0.3s ease;
+      z-index: 200;
+      overflow-y: auto;
+      padding: 1.5rem;
+    }
+
+    .settings-panel.open {
+      transform: translateX(0);
+    }
+
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s, visibility 0.3s;
+      z-index: 150;
+    }
+
+    .settings-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+    }
+
+    .panel-header h2 {
+      font-size: 1.25rem;
+      font-weight: 500;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-normal);
+      font-size: 1.5rem;
+      cursor: pointer;
+      opacity: 0.7;
+      padding: 0.25rem;
+    }
+
+    .close-btn:hover {
+      opacity: 1;
+    }
+
+    .panel-section {
+      margin-bottom: 1.5rem;
+    }
+
+    .panel-section h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.6;
+      margin-bottom: 0.75rem;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+    }
+
+    .preset-btn, .action-btn {
+      background: var(--btn-bg);
+      border: none;
+      color: var(--text-normal);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.2s;
+    }
+
+    .preset-btn:hover, .action-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .preset-btn.active {
+      background: var(--accent);
+    }
+
+    .custom-input-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .custom-input-row input {
+      flex: 1;
+      background: var(--btn-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-normal);
+      padding: 0.75rem;
+      border-radius: 6px;
+      font-size: 1rem;
+      width: 100%;
+    }
+
+    .custom-input-row input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .custom-input-row button {
+      background: var(--accent);
+      border: none;
+      color: white;
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .adjust-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+    }
+
+    .adjust-btn {
+      background: var(--btn-bg);
+      border: none;
+      color: var(--text-normal);
+      padding: 0.6rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: background 0.2s;
+    }
+
+    .adjust-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .toggle-btn {
+      width: 100%;
+      background: var(--btn-bg);
+      border: none;
+      color: var(--text-normal);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .toggle-btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .toggle-btn.active {
+      background: var(--accent);
+    }
+
+    @media (max-width: 480px) {
+      .settings-btn {
+        top: 1rem;
+        left: 1rem;
+      }
+
+      .play-pause-btn {
+        width: 3.5rem;
+        height: 3.5rem;
+        font-size: 1.25rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <button class="settings-btn" id="settingsBtn" title="Settings">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"></path>
+    </svg>
+  </button>
+
+  <div class="settings-overlay" id="settingsOverlay"></div>
+  <div class="settings-panel" id="settingsPanel">
+    <div class="panel-header">
+      <h2>Settings</h2>
+      <button class="close-btn" id="closeSettings">&times;</button>
+    </div>
+
+    <div class="panel-section">
+      <h3>Duration</h3>
+      <div class="preset-grid">
+        <button class="preset-btn" data-minutes="15">15 min</button>
+        <button class="preset-btn" data-minutes="20">20 min</button>
+        <button class="preset-btn" data-minutes="30">30 min</button>
+        <button class="preset-btn" data-minutes="45">45 min</button>
+      </div>
+      <div class="custom-input-row">
+        <input type="number" id="customMinutes" placeholder="Custom (min)" min="1" max="180">
+        <button id="setCustom">Set</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Adjust time</h3>
+      <div class="adjust-grid">
+        <button class="adjust-btn" data-adjust="-5">-5</button>
+        <button class="adjust-btn" data-adjust="-1">-1</button>
+        <button class="adjust-btn" data-adjust="1">+1</button>
+        <button class="adjust-btn" data-adjust="5">+5</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <button class="action-btn" id="restartBtn" style="width: 100%;">Restart Timer</button>
+    </div>
+
+    <div class="panel-section">
+      <button class="toggle-btn" id="soundToggle">
+        <span>Sound: <span id="soundStatus">On</span></span>
+      </button>
+      <button class="toggle-btn" id="fullscreenToggle">
+        <span>&#9974;</span>
+        <span>Fullscreen</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="timer-container">
+    <div class="timer-display" id="timerDisplay">30:00</div>
+    <button class="play-pause-btn" id="playPauseBtn">
+      <svg id="playIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+        <polygon points="5,3 19,12 5,21"></polygon>
+      </svg>
+      <svg id="pauseIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display: none;">
+        <rect x="6" y="4" width="4" height="16"></rect>
+        <rect x="14" y="4" width="4" height="16"></rect>
+      </svg>
+    </button>
+  </div>
+
+  <script>
+    let totalSeconds = 30 * 60;
+    let remainingSeconds = totalSeconds;
+    let isRunning = false;
+    let isPaused = false;
+    let isExpired = false;
+    let overtimeSeconds = 0;
+    let timerInterval = null;
+    let startTime = null;
+    let pausedAt = null;
+    let soundEnabled = true;
+    let audioContext = null;
+    
+    const WARNING_THRESHOLD = 5 * 60;
+    const CRITICAL_THRESHOLD = 60;
+    
+    const timerDisplay = document.getElementById('timerDisplay');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const settingsOverlay = document.getElementById('settingsOverlay');
+    const closeSettings = document.getElementById('closeSettings');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+    const adjustBtns = document.querySelectorAll('.adjust-btn');
+    const customMinutesInput = document.getElementById('customMinutes');
+    const setCustomBtn = document.getElementById('setCustom');
+    const restartBtn = document.getElementById('restartBtn');
+    const soundToggle = document.getElementById('soundToggle');
+    const soundIcon = document.getElementById('soundIcon');
+    const soundStatus = document.getElementById('soundStatus');
+    const fullscreenToggle = document.getElementById('fullscreenToggle');
+
+    function getAudioContext() {
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      return audioContext;
+    }
+
+    function playTone(frequency, duration, type = 'sine') {
+      if (!soundEnabled) return;
+      
+      try {
+        const ctx = getAudioContext();
+        const oscillator = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(ctx.destination);
+        
+        oscillator.frequency.value = frequency;
+        oscillator.type = type;
+        
+        gainNode.gain.setValueAtTime(0.3, ctx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+        
+        oscillator.start(ctx.currentTime);
+        oscillator.stop(ctx.currentTime + duration);
+      } catch (e) {
+        console.log('Audio not available');
+      }
+    }
+
+    function playWarningChime() {
+      playTone(523, 0.2);
+      setTimeout(() => playTone(659, 0.2), 200);
+    }
+
+    function playCriticalAlert() {
+      playTone(440, 0.15);
+      setTimeout(() => playTone(440, 0.15), 200);
+      setTimeout(() => playTone(523, 0.3), 400);
+    }
+
+    function playExpiredAlarm() {
+      for (let i = 0; i < 3; i++) {
+        setTimeout(() => {
+          playTone(880, 0.1, 'square');
+          setTimeout(() => playTone(698, 0.1, 'square'), 150);
+        }, i * 400);
+      }
+    }
+
+    function formatTime(seconds) {
+      const absSeconds = Math.abs(seconds);
+      const mins = Math.floor(absSeconds / 60);
+      const secs = absSeconds % 60;
+      const formatted = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      return formatted;
+    }
+
+    function updateDisplay() {
+      if (isExpired) {
+        timerDisplay.textContent = formatTime(overtimeSeconds);
+        timerDisplay.classList.add('overtime');
+      } else {
+        timerDisplay.textContent = formatTime(remainingSeconds);
+        timerDisplay.classList.remove('overtime');
+      }
+      
+      document.body.classList.remove('warning', 'critical', 'expired');
+      
+      if (isExpired) {
+        document.body.classList.add('expired');
+      } else if (remainingSeconds <= CRITICAL_THRESHOLD && remainingSeconds > 0) {
+        document.body.classList.add('critical');
+      } else if (remainingSeconds <= WARNING_THRESHOLD && remainingSeconds > 0) {
+        document.body.classList.add('warning');
+      }
+    }
+
+    function updatePlayPauseButton() {
+      if (isRunning && !isPaused) {
+        playIcon.style.display = 'none';
+        pauseIcon.style.display = 'block';
+      } else {
+        playIcon.style.display = 'block';
+        pauseIcon.style.display = 'none';
+      }
+    }
+
+    function tick() {
+      if (!isRunning || isPaused) return;
+      
+      const now = Date.now();
+      const elapsed = Math.floor((now - startTime) / 1000);
+      
+      if (!isExpired) {
+        remainingSeconds = Math.max(0, totalSeconds - elapsed);
+        
+        const prevRemaining = remainingSeconds + 1;
+        
+        if (prevRemaining > WARNING_THRESHOLD && remainingSeconds <= WARNING_THRESHOLD) {
+          playWarningChime();
+        }
+        
+        if (prevRemaining > CRITICAL_THRESHOLD && remainingSeconds <= CRITICAL_THRESHOLD) {
+          playCriticalAlert();
+        }
+        
+        if (remainingSeconds === 0 && !isExpired) {
+          isExpired = true;
+          playExpiredAlarm();
+          setTimeout(() => {
+            document.body.classList.remove('expired');
+            document.body.classList.add('expired');
+          }, 3000);
+        }
+      } else {
+        overtimeSeconds = elapsed - totalSeconds;
+      }
+      
+      updateDisplay();
+    }
+
+    function startTimer() {
+      if (isRunning && !isPaused) return;
+      
+      if (isPaused && pausedAt) {
+        const pauseDuration = Date.now() - pausedAt;
+        startTime += pauseDuration;
+        isPaused = false;
+      } else {
+        startTime = Date.now();
+        isExpired = false;
+        overtimeSeconds = 0;
+      }
+      
+      isRunning = true;
+      timerInterval = setInterval(tick, 100);
+      updatePlayPauseButton();
+    }
+
+    function pauseTimer() {
+      if (!isRunning || isPaused) return;
+      
+      isPaused = true;
+      pausedAt = Date.now();
+      clearInterval(timerInterval);
+      updatePlayPauseButton();
+    }
+
+    function togglePlayPause() {
+      if (isRunning && !isPaused) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    }
+
+    function setDuration(minutes) {
+      clearInterval(timerInterval);
+      isRunning = false;
+      isPaused = false;
+      isExpired = false;
+      overtimeSeconds = 0;
+      
+      totalSeconds = minutes * 60;
+      remainingSeconds = totalSeconds;
+      localStorage.setItem('TimerDuration', minutes);
+      
+      presetBtns.forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.minutes) === minutes);
+      });
+      
+      updateDisplay();
+      updatePlayPauseButton();
+    }
+
+    function adjustTime(minutes) {
+      if (isExpired) return;
+      
+      const adjustment = minutes * 60;
+      if (isRunning && !isPaused) {
+        startTime -= adjustment * 1000;
+        totalSeconds += adjustment;
+        if (totalSeconds < 0) totalSeconds = 0;
+      } else {
+        totalSeconds += adjustment;
+        remainingSeconds += adjustment;
+        if (totalSeconds < 0) totalSeconds = 0;
+        if (remainingSeconds < 0) remainingSeconds = 0;
+      }
+      
+      tick();
+      updateDisplay();
+    }
+
+    function restartTimer() {
+      clearInterval(timerInterval);
+      isRunning = false;
+      isPaused = false;
+      isExpired = false;
+      overtimeSeconds = 0;
+      remainingSeconds = totalSeconds;
+      
+      updateDisplay();
+      updatePlayPauseButton();
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      soundStatus.textContent = soundEnabled ? 'On' : 'Off';
+      soundIcon.innerHTML = soundEnabled ? '&#128266;' : '&#128263;';
+      soundToggle.classList.toggle('active', soundEnabled);
+      localStorage.setItem('TimerSound', soundEnabled);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          console.log('Fullscreen not available');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    function openSettings() {
+      settingsPanel.classList.add('open');
+      settingsOverlay.classList.add('open');
+    }
+
+    function closeSettingsPanel() {
+      settingsPanel.classList.remove('open');
+      settingsOverlay.classList.remove('open');
+    }
+
+    function loadPreferences() {
+      const savedDuration = localStorage.getItem('TimerDuration');
+      if (savedDuration) {
+        setDuration(parseInt(savedDuration));
+      } else {
+        setDuration(30); // Default
+      }
+      
+      const savedSound = localStorage.getItem('TimerSound');
+      if (savedSound !== null) {
+        soundEnabled = savedSound === 'true';
+        soundStatus.textContent = soundEnabled ? 'On' : 'Off';
+        soundIcon.innerHTML = soundEnabled ? '&#128266;' : '&#128263;';
+        soundToggle.classList.toggle('active', soundEnabled);
+      }
+    }
+
+    function init() {
+      loadPreferences();
+      updateDisplay();
+      
+      playPauseBtn.addEventListener('click', togglePlayPause);
+      settingsBtn.addEventListener('click', openSettings);
+      closeSettings.addEventListener('click', closeSettingsPanel);
+      settingsOverlay.addEventListener('click', closeSettingsPanel);
+      
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          setDuration(parseInt(btn.dataset.minutes));
+        });
+      });
+      
+      adjustBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          adjustTime(parseInt(btn.dataset.adjust));
+        });
+      });
+      
+      setCustomBtn.addEventListener('click', () => {
+        const minutes = parseInt(customMinutesInput.value);
+        if (minutes > 0 && minutes <= 180) {
+          setDuration(minutes);
+          customMinutesInput.value = '';
+        }
+      });
+      
+      customMinutesInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          setCustomBtn.click();
+        }
+      });
+      
+      restartBtn.addEventListener('click', restartTimer);
+      soundToggle.addEventListener('click', toggleSound);
+      fullscreenToggle.addEventListener('click', toggleFullscreen);
+      
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+          e.preventDefault();
+          togglePlayPause();
+        } else if (e.code === 'Escape') {
+          closeSettingsPanel();
+        } else if (e.code === 'KeyF') {
+          toggleFullscreen();
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
+
