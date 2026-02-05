@@ -595,7 +595,6 @@
       
       const adjustment = minutes * 60;
       if (isRunning && !isPaused) {
-        startTime -= adjustment * 1000;
         totalSeconds += adjustment;
         if (totalSeconds < 0) totalSeconds = 0;
       } else {
