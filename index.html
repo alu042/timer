@@ -1,723 +1,556 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="nb">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Timer</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#132322">
+  <title>MET3 · Eksamenstimer</title>
   <style>
     :root {
-      --bg-normal: #1a1a2e;
-      --text-normal: #eaeaea;
-      --bg-warning: #f39c12;
-      --text-warning: #1a1a2e;
-      --bg-critical: #c0392b;
-      --text-critical: #ffffff;
-      --bg-expired: #e74c3c;
-      --accent: #3498db;
-      --panel-bg: #16213e;
-      --panel-border: #0f3460;
-      --btn-bg: #0f3460;
-      --btn-hover: #1a4a7a;
+      color-scheme: dark;
+      --bg: #132322;
+      --surface: #203330;
+      --line: #435651;
+      --ink: #f1f5ed;
+      --muted: #b3c5be;
+      --accent: #a9dfbf;
+      --amber: #f2c981;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
     }
-
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; }
+    button { touch-action: manipulation; }
+    .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+    button {
+      min-height: 46px; padding: .65rem 1.25rem; cursor: pointer;
+      border: 1px solid var(--line); border-radius: .7rem;
+      background: transparent; color: var(--ink);
     }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg-normal);
-      color: var(--text-normal);
-      min-height: 100vh;
-      transition: background-color 0.5s ease, color 0.5s ease;
-      overflow: hidden;
+    button:hover { background: var(--surface); }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+    button.primary { color: #132322; background: var(--accent); border-color: transparent; font-weight: 650; }
+    .shell {
+      width: min(100%, 90rem); margin: auto; min-height: 100vh; min-height: 100svh;
+      display: flex; flex-direction: column; padding: clamp(1rem, 3.5vw, 3rem);
     }
-
-    body.warning {
-      background: var(--bg-warning);
-      color: var(--text-warning);
+    header, .bar-labels, .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    header { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+    :fullscreen header { padding-inline-start: 3.5rem; }
+    .course { min-width: 0; overflow-wrap: anywhere; font-weight: 720; letter-spacing: .06em; }
+    .course span { color: var(--muted); font-weight: 450; letter-spacing: 0; border-left: 1px solid var(--line); margin-left: .85rem; padding-left: .85rem; }
+    .header-actions { flex-shrink: 0; }
+    h1, #schedule, #question { overflow-wrap: anywhere; max-width: 100%; }
+    body.final-minute h1 { color: var(--amber); }
+    main { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; padding: 1.8rem 0; }
+    h1 { font-size: clamp(1.8rem, 4.2vw, 3.9rem); font-weight: 530; margin: 0; }
+    .digits { font-variant-numeric: tabular-nums; line-height: 1.12; font-size: clamp(4.6rem, min(23vw, 32vh), 19rem); font-weight: 550; letter-spacing: -.068em; white-space: nowrap; }
+    .unit { color: var(--muted); font-size: .23em; letter-spacing: -.025em; margin-left: .25em; }
+    .notice { min-height: 1.6em; color: var(--amber); margin: .4rem 0 1.4rem; font-size: clamp(1.1rem, 2.3vw, 1.7rem); font-weight: 550; }
+    body[data-phase="overtime"] .digits { font-size: clamp(2.7rem, min(12vw, 14vh), 8rem); letter-spacing: -.045em; color: var(--muted); margin: .4em 0; }
+    .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem; }
+    footer { font-size: clamp(.9rem, 1.6vw, 1.15rem); color: var(--muted); }
+    .bar-labels { flex-wrap: wrap; gap: .25rem 1rem; }
+    .track { height: .45rem; border-radius: 1rem; background: var(--line); position: relative; margin-top: .8rem; overflow: hidden; }
+    #progress { height: 100%; background: var(--accent); width: 0; }
+    .boundary { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--bg); }
+    dialog { width: min(33rem, calc(100% - 2rem)); max-height: 90vh; overflow: auto; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); color: var(--ink); }
+    dialog::backdrop { background: rgb(4 12 11 / 73%); }
+    .dialog-head h2 { margin: 0; font-size: 1.4rem; }
+    form { display: grid; gap: 1rem; margin: 1.5rem 0; }
+    label { display: grid; gap: .4rem; }
+    input[type="text"], input[type="number"] { width: 100%; padding: .7rem; color: var(--ink); border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); }
+    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    legend { font-weight: 650; margin-bottom: .65rem; }
+    .parts { display: grid; gap: .8rem; }
+    .part { display: grid; grid-template-columns: minmax(0, 1fr) 5rem auto; align-items: end; gap: .5rem; }
+    .part label, .part output { font-size: .9rem; }
+    .part output { align-self: center; color: var(--muted); }
+    .part button { padding-inline: .65rem; }
+    #addPart { margin-top: .7rem; }
+    details > summary { cursor: pointer; padding: .6rem 0; }
+    details label { margin-top: .4rem; }
+    .check { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+    input[type="checkbox"] { width: 1.3rem; height: 1.3rem; accent-color: var(--accent); }
+    .secondary-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .adjustments { border-bottom: 1px solid var(--line); padding: 1rem 0; }
+    .adjustments p { margin: 0 0 .65rem; }
+    .adjustments button { padding-inline: .8rem; }
+    button:disabled { opacity: .45; }
+    .help { font-size: .93rem; color: var(--muted); line-height: 1.45; margin: 0; }
+    @media (orientation: landscape) and (min-width: 700px) {
+      .shell { padding: clamp(.85rem, 2.4vh, 1.7rem) 3.6vw; }
+      main { padding: .7rem 0; }
+      .digits { font-size: clamp(6rem, min(38vw, 49svh), 33rem); line-height: 1; }
+      .notice { margin: .35rem 0 .8rem; }
     }
-
-    body.critical {
-      background: var(--bg-critical);
-      color: var(--text-critical);
-    }
-
-    body.expired {
-      animation: flash 1s ease-in-out 3;
-      background: var(--bg-expired);
-      color: var(--text-critical);
-    }
-
-    @keyframes flash {
-      0%, 100% { background: var(--bg-expired); }
-      50% { background: #ffffff; color: var(--bg-expired); }
-    }
-
-    .timer-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: 1rem;
-    }
-
-    .settings-btn {
-      position: fixed;
-      top: 1.5rem;
-      left: 1.5rem;
-      background: transparent;
-      border: none;
-      color: inherit;
-      font-size: 1.5rem;
-      cursor: pointer;
-      opacity: 0.5;
-      transition: opacity 0.2s;
-      z-index: 100;
-      padding: 0.5rem;
-    }
-
-    .settings-btn:hover {
-      opacity: 1;
-    }
-
-    .timer-display {
-      font-size: clamp(6rem, 25vw, 20rem);
-      font-weight: 200;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
-      line-height: 1;
-      user-select: none;
-    }
-
-    .timer-display.overtime {
-      font-size: clamp(4rem, 18vw, 14rem);
-    }
-
-    .timer-display.overtime::before {
-      content: "+";
-    }
-
-    .play-pause-btn {
-      margin-top: 2rem;
-      background: transparent;
-      border: 2px solid currentColor;
-      color: inherit;
-      font-size: 1.5rem;
-      width: 4rem;
-      height: 4rem;
-      border-radius: 50%;
-      cursor: pointer;
-      opacity: 0.6;
-      transition: opacity 0.2s, transform 0.2s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .play-pause-btn:hover {
-      opacity: 1;
-      transform: scale(1.1);
-    }
-
-    .settings-panel {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 280px;
-      max-width: 85vw;
-      height: 100vh;
-      background: var(--panel-bg);
-      border-right: 1px solid var(--panel-border);
-      transform: translateX(-100%);
-      transition: transform 0.3s ease;
-      z-index: 200;
-      overflow-y: auto;
-      padding: 1.5rem;
-    }
-
-    .settings-panel.open {
-      transform: translateX(0);
-    }
-
-    .settings-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.5);
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.3s, visibility 0.3s;
-      z-index: 150;
-    }
-
-    .settings-overlay.open {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    .panel-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 2rem;
-    }
-
-    .panel-header h2 {
-      font-size: 1.25rem;
-      font-weight: 500;
-    }
-
-    .close-btn {
-      background: transparent;
-      border: none;
-      color: var(--text-normal);
-      font-size: 1.5rem;
-      cursor: pointer;
-      opacity: 0.7;
-      padding: 0.25rem;
-    }
-
-    .close-btn:hover {
-      opacity: 1;
-    }
-
-    .panel-section {
-      margin-bottom: 1.5rem;
-    }
-
-    .panel-section h3 {
-      font-size: 0.85rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      opacity: 0.6;
-      margin-bottom: 0.75rem;
-    }
-
-    .preset-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 0.5rem;
-    }
-
-    .preset-btn, .action-btn {
-      background: var(--btn-bg);
-      border: none;
-      color: var(--text-normal);
-      padding: 0.75rem 1rem;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 1rem;
-      transition: background 0.2s;
-    }
-
-    .preset-btn:hover, .action-btn:hover {
-      background: var(--btn-hover);
-    }
-
-    .preset-btn.active {
-      background: var(--accent);
-    }
-
-    .custom-input-row {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 0.5rem;
-    }
-
-    .custom-input-row input {
-      flex: 1;
-      background: var(--btn-bg);
-      border: 1px solid var(--panel-border);
-      color: var(--text-normal);
-      padding: 0.75rem;
-      border-radius: 6px;
-      font-size: 1rem;
-      width: 100%;
-    }
-
-    .custom-input-row input:focus {
-      outline: none;
-      border-color: var(--accent);
-    }
-
-    .custom-input-row button {
-      background: var(--accent);
-      border: none;
-      color: white;
-      padding: 0.75rem 1rem;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.9rem;
-    }
-
-    .adjust-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.5rem;
-    }
-
-    .adjust-btn {
-      background: var(--btn-bg);
-      border: none;
-      color: var(--text-normal);
-      padding: 0.6rem;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.95rem;
-      transition: background 0.2s;
-    }
-
-    .adjust-btn:hover {
-      background: var(--btn-hover);
-    }
-
-    .toggle-btn {
-      width: 100%;
-      background: var(--btn-bg);
-      border: none;
-      color: var(--text-normal);
-      padding: 0.75rem 1rem;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 1rem;
-      transition: background 0.2s;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.5rem;
-    }
-
-    .toggle-btn:hover {
-      background: var(--btn-hover);
-    }
-
-    .toggle-btn.active {
-      background: var(--accent);
-    }
-
-    @media (max-width: 480px) {
-      .settings-btn {
-        top: 1rem;
-        left: 1rem;
-      }
-
-      .play-pause-btn {
-        width: 3.5rem;
-        height: 3.5rem;
-        font-size: 1.25rem;
-      }
+    @media (max-width: 520px) {
+      header { align-items: flex-start; }
+      .course span { display: block; margin: .2rem 0 0; border: 0; padding: 0; }
+      .header-actions button { padding-inline: .7rem; }
     }
   </style>
 </head>
 <body>
-  <button class="settings-btn" id="settingsBtn" title="Settings">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <circle cx="12" cy="12" r="3"></circle>
-      <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"></path>
-    </svg>
-  </button>
-
-  <div class="settings-overlay" id="settingsOverlay"></div>
-  <div class="settings-panel" id="settingsPanel">
-    <div class="panel-header">
-      <h2>Settings</h2>
-      <button class="close-btn" id="closeSettings">&times;</button>
-    </div>
-
-    <div class="panel-section">
-      <h3>Duration</h3>
-      <div class="preset-grid">
-        <button class="preset-btn" data-minutes="15">15 min</button>
-        <button class="preset-btn" data-minutes="20">20 min</button>
-        <button class="preset-btn" data-minutes="30">30 min</button>
-        <button class="preset-btn" data-minutes="45">45 min</button>
+  <div class="shell">
+    <header>
+      <div class="course"><b id="course">MET3</b><span id="subtitle">Muntlig eksamen</span></div>
+      <div class="header-actions"><button id="fullscreen" hidden>Fullskjerm</button><button id="settings">Innstillinger</button></div>
+    </header>
+    <main>
+      <h1 id="phase" aria-live="polite">Presentasjon</h1>
+      <div class="digits" role="timer" aria-labelledby="phase"><span id="time">10</span><span class="unit" id="unit">min</span></div>
+      <p class="notice" id="notice" role="status"></p>
+      <div class="controls">
+        <button id="start" class="primary">Start eksamen</button>
+        <button id="question" class="primary" hidden>Neste del</button>
+        <button id="pause" hidden>Pause</button>
+        <button id="next" class="primary" hidden>Neste eksamen</button>
       </div>
-      <div class="custom-input-row">
-        <input type="number" id="customMinutes" placeholder="Custom (min)" min="1" max="180">
-        <button id="setCustom">Set</button>
-      </div>
-    </div>
-
-    <div class="panel-section">
-      <h3>Adjust time</h3>
-      <div class="adjust-grid">
-        <button class="adjust-btn" data-adjust="-5">-5</button>
-        <button class="adjust-btn" data-adjust="-1">-1</button>
-        <button class="adjust-btn" data-adjust="1">+1</button>
-        <button class="adjust-btn" data-adjust="5">+5</button>
-      </div>
-    </div>
-
-    <div class="panel-section">
-      <button class="action-btn" id="restartBtn" style="width: 100%;">Restart Timer</button>
-    </div>
-
-    <div class="panel-section">
-      <button class="toggle-btn" id="soundToggle">
-        <span>Sound: <span id="soundStatus">On</span></span>
-      </button>
-      <button class="toggle-btn" id="fullscreenToggle">
-        <span>&#9974;</span>
-        <span>Fullscreen</span>
-      </button>
-    </div>
+    </main>
+    <footer>
+      <div class="bar-labels"><span id="examLeft">30 min igjen av eksamen</span><span id="schedule">10 min presentasjon · 20 min spørsmålsrunde</span></div>
+      <div class="track" aria-hidden="true"><div id="progress"></div><div id="boundaries"></div></div>
+    </footer>
   </div>
 
-  <div class="timer-container">
-    <div class="timer-display" id="timerDisplay">30:00</div>
-    <button class="play-pause-btn" id="playPauseBtn">
-      <svg id="playIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-        <polygon points="5,3 19,12 5,21"></polygon>
-      </svg>
-      <svg id="pauseIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display: none;">
-        <rect x="6" y="4" width="4" height="16"></rect>
-        <rect x="14" y="4" width="4" height="16"></rect>
-      </svg>
-    </button>
-  </div>
+  <dialog id="panel" aria-labelledby="settingsTitle">
+    <div class="dialog-head"><h2 id="settingsTitle">Innstillinger</h2><button id="close">Lukk</button></div>
+    <section id="currentGroup" class="adjustments" hidden aria-labelledby="currentDuration">
+      <p id="currentDuration"></p>
+      <div class="secondary-actions" aria-label="Juster tiden for pågående eksamen" role="group">
+        <button data-adjust="-5">-5 min</button><button data-adjust="-1">-1 min</button>
+        <button data-adjust="1">+1 min</button><button data-adjust="5">+5 min</button>
+      </div>
+    </section>
+    <form id="config">
+      <p class="help" id="scope"></p>
+      <label>Navn på eksamen<input id="examName" type="text" maxlength="60" required></label>
+      <label>Undertittel (valgfri)<input id="examSubtitle" type="text" maxlength="80"></label>
+      <label>Samlet eksamenstid (minutter)<input id="total" type="number" inputmode="numeric" min="1" max="180" required></label>
+      <fieldset>
+        <legend>Deler av eksamen</legend>
+        <div id="parts" class="parts"></div>
+        <button type="button" id="addPart">Legg til del</button>
+      </fieldset>
+      <details>
+        <summary>Visning og lyd</summary>
+        <label>Vis sekunder de siste minuttene av hver del<input id="secondsWindow" type="number" inputmode="numeric" min="0" max="180" required></label>
+        <label class="check"><input id="tint" type="checkbox"> Marker siste minutt med farge</label>
+        <label class="check"><input id="sound" type="checkbox"> Lydsignal ved eksamensslutt</label>
+      </details>
+      <button type="button" id="met3">Bruk MET3-oppsettet</button>
+      <button class="primary">Lagre innstillinger</button>
+    </form>
+    <div class="secondary-actions">
+      <button id="end" hidden>Avslutt eksamen nå</button>
+    </div>
+    <p class="help" id="screenStatus"></p>
+  </dialog>
 
   <script>
-    let totalSeconds = 30 * 60;
-    let remainingSeconds = totalSeconds;
-    let isRunning = false;
-    let isPaused = false;
-    let isExpired = false;
-    let overtimeSeconds = 0;
-    let timerInterval = null;
-    let startTime = null;
-    let pausedAt = null;
-    let soundEnabled = true;
-    let audioContext = null;
-    
-    const WARNING_THRESHOLD = 5 * 60;
-    const CRITICAL_THRESHOLD = 60;
-    
-    const timerDisplay = document.getElementById('timerDisplay');
-    const playPauseBtn = document.getElementById('playPauseBtn');
-    const playIcon = document.getElementById('playIcon');
-    const pauseIcon = document.getElementById('pauseIcon');
-    const settingsBtn = document.getElementById('settingsBtn');
-    const settingsPanel = document.getElementById('settingsPanel');
-    const settingsOverlay = document.getElementById('settingsOverlay');
-    const closeSettings = document.getElementById('closeSettings');
-    const presetBtns = document.querySelectorAll('.preset-btn');
-    const adjustBtns = document.querySelectorAll('.adjust-btn');
-    const customMinutesInput = document.getElementById('customMinutes');
-    const setCustomBtn = document.getElementById('setCustom');
-    const restartBtn = document.getElementById('restartBtn');
-    const soundToggle = document.getElementById('soundToggle');
-    const soundIcon = document.getElementById('soundIcon');
-    const soundStatus = document.getElementById('soundStatus');
-    const fullscreenToggle = document.getElementById('fullscreenToggle');
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const MINUTE = 60000;
+    const GROUP_KEY = 'MET3Group.v1';
 
-    function getAudioContext() {
-      if (!audioContext) {
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      return audioContext;
+    function saved(key) {
+      try { return localStorage.getItem(key); } catch { return null; }
     }
 
-    function playTone(frequency, duration, type = 'sine') {
-      if (!soundEnabled) return;
-      
+    function store(key, value) {
       try {
-        const ctx = getAudioContext();
-        const oscillator = ctx.createOscillator();
-        const gainNode = ctx.createGain();
-        
-        oscillator.connect(gainNode);
-        gainNode.connect(ctx.destination);
-        
-        oscillator.frequency.value = frequency;
-        oscillator.type = type;
-        
-        gainNode.gain.setValueAtTime(0.3, ctx.currentTime);
-        gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
-        
-        oscillator.start(ctx.currentTime);
-        oscillator.stop(ctx.currentTime + duration);
-      } catch (e) {
-        console.log('Audio not available');
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      } catch { /* Timing still works when storage is unavailable. */ }
+    }
+
+    function setting(key, min, max, fallback) {
+      const raw = saved(key);
+      const value = Number(raw);
+      return raw !== null && Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+    }
+
+    const SETUP_KEY = 'ExamSetup.v1';
+
+    function met3(total = 30, presentation = 10) {
+      const parts = [];
+      if (presentation > 0) parts.push({name: 'Presentasjon', minutes: presentation});
+      parts.push({name: 'Spørsmålsrunde', minutes: null});
+      return {name: 'MET3', subtitle: 'Muntlig eksamen', total, parts, secondsWindow: 2, tint: true};
+    }
+
+    function plannedCuts(setup) {
+      let end = 0;
+      return setup.parts.slice(0, -1).map(part => {
+        end += part.minutes * MINUTE;
+        return end;
+      });
+    }
+
+    function integer(value, min, max) {
+      return Number.isInteger(value) && value >= min && value <= max;
+    }
+
+    function validSetup(s) {
+      return s && typeof s.name === 'string' && s.name.trim() && typeof s.subtitle === 'string' &&
+        integer(s.total, 1, 180) && integer(s.secondsWindow, 0, 180) && typeof s.tint === 'boolean' &&
+        Array.isArray(s.parts) && s.parts.length > 0 && s.parts.every((part, i) =>
+          part && typeof part.name === 'string' && part.name.trim() &&
+          (i === s.parts.length - 1 ? part.minutes === null : integer(part.minutes, 1, 179))) &&
+        (plannedCuts(s).at(-1) ?? 0) < s.total * MINUTE;
+    }
+
+    function readJSON(key) {
+      try { return JSON.parse(saved(key)); } catch { return null; }
+    }
+
+    function preferences() {
+      const setup = readJSON(SETUP_KEY);
+      if (validSetup(setup)) return setup;
+      const total = setting('TimerDuration', 1, 180, 30);
+      return met3(total, setting('MET3Presentation', 0, total - 1, Math.min(10, total - 1)));
+    }
+
+    function restoreGroup() {
+      const g = readJSON(GROUP_KEY);
+      if (!g || !Number.isFinite(g.start) || !(g.pause === null || Number.isFinite(g.pause))) return null;
+      if (!g.parts && integer(g.total, 1, 180) && integer(g.presentation, 0, g.total - 1) &&
+          Number.isFinite(g.handover) && g.handover >= 0 && g.handover <= g.presentation * MINUTE) {
+        return {...met3(g.total, g.presentation), start: g.start, pause: g.pause, cuts: g.presentation ? [g.handover] : []};
       }
+      if (!validSetup(g) || !Array.isArray(g.cuts) || g.cuts.length !== g.parts.length - 1) return null;
+      const planned = plannedCuts(g);
+      return g.cuts.every((t, i) => Number.isFinite(t) && t >= (g.cuts[i - 1] ?? 0) && t <= planned[i]) ? g : null;
     }
 
-    function playWarningChime() {
-      playTone(523, 0.2);
-      setTimeout(() => playTone(659, 0.2), 200);
+    let defaults = preferences();
+    let group = restoreGroup();
+    let soundEnabled = saved('TimerSound') === 'true';
+    let audio;
+    let wakeLock;
+    let requestingWake = false;
+    let previousRemaining;
+    const endTime = new Intl.DateTimeFormat('nb-NO', {hour: '2-digit', minute: '2-digit'});
+
+    function elapsed(now) {
+      return group ? Math.max(0, (group.pause ?? now) - group.start) : 0;
     }
 
-    function playCriticalAlert() {
-      playTone(440, 0.15);
-      setTimeout(() => playTone(440, 0.15), 200);
-      setTimeout(() => playTone(523, 0.3), 400);
+    function clock(seconds) {
+      return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     }
 
-    function playExpiredAlarm() {
-      for (let i = 0; i < 3; i++) {
-        setTimeout(() => {
-          playTone(880, 0.1, 'square');
-          setTimeout(() => playTone(698, 0.1, 'square'), 150);
-        }, i * 400);
+    function countdown(ms, windowMinutes) {
+      const seconds = Math.ceil(ms / 1000);
+      return seconds <= windowMinutes * 60 ? [clock(seconds), ''] : [String(Math.ceil(seconds / 60)), 'min'];
+    }
+
+    function setText(id, value) {
+      const element = $(id);
+      if (element.textContent !== value) element.textContent = value;
+    }
+
+    function canAdjust(minutes, now) {
+      if (!group) return false;
+      const used = elapsed(now);
+      const total = group.total + minutes;
+      return used < group.total * MINUTE && total * MINUTE > (plannedCuts(group).at(-1) ?? 0) && total <= 180 && total * MINUTE > used;
+    }
+
+    function render(now = Date.now()) {
+      const setup = group ?? defaults;
+      const {total, parts} = setup;
+      const duration = total * MINUTE;
+      const used = elapsed(now);
+      const left = duration - used;
+      const cuts = group?.cuts ?? plannedCuts(setup);
+      const index = cuts.findIndex(end => used < end);
+      const part = index === -1 ? parts.at(-1) : parts[index];
+      const overtime = left <= 0;
+      const paused = group?.pause != null;
+      const phaseLeft = (cuts[index] ?? duration) - used;
+      const [time, unit] = overtime ? ['+' + clock(Math.floor(-left / 1000)), ''] : countdown(phaseLeft, setup.secondsWindow);
+      const title = setup.name + ' · Eksamenstimer';
+      if (document.title !== title) document.title = title;
+      setText('course', setup.name);
+      setText('subtitle', setup.subtitle);
+      $('subtitle').hidden = !setup.subtitle;
+      document.body.dataset.phase = overtime ? 'overtime' : 'active';
+      document.body.classList.toggle('final-minute', !!group && setup.tint && !paused && !overtime && phaseLeft <= MINUTE);
+      setText('phase', overtime ? 'Tiden er ute' : part.name);
+      setText('time', time);
+      setText('unit', unit);
+      setText('notice', paused ? 'Eksamen er satt på pause' : '');
+      $('start').hidden = !!group;
+      $('question').hidden = !group || index === -1;
+      if (index !== -1) {
+        $('question').dataset.part = index;
+        setText('question', 'Gå til ' + parts[index + 1].name);
       }
-    }
-
-    function formatTime(seconds) {
-      const absSeconds = Math.abs(seconds);
-      const mins = Math.floor(absSeconds / 60);
-      const secs = absSeconds % 60;
-      const formatted = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-      return formatted;
-    }
-
-    function updateDisplay() {
-      if (isExpired) {
-        timerDisplay.textContent = formatTime(overtimeSeconds);
-        timerDisplay.classList.add('overtime');
+      $('pause').hidden = !group || overtime;
+      setText('pause', paused ? 'Fortsett' : 'Pause');
+      $('next').hidden = !overtime;
+      $('end').hidden = !group || overtime;
+      $('currentGroup').hidden = !group || overtime;
+      if ($('panel').open && group && !overtime) {
+        setText('currentDuration', 'Pågående eksamen · ' + total + ' min totalt');
+        document.querySelectorAll('[data-adjust]').forEach(button => {
+          button.disabled = !canAdjust(Number(button.dataset.adjust), now);
+        });
+      }
+      const examRemaining = countdown(Math.max(0, left), setup.secondsWindow).filter(Boolean).join(' ');
+      setText('examLeft', overtime ? total + ' min gjennomført' : examRemaining + ' igjen av eksamen');
+      if (group) {
+        setText('schedule', paused ? 'Sluttiden forskyves i pausen' :
+          (overtime ? 'Avsluttet kl. ' : 'Ferdig kl. ') + endTime.format(group.start + duration));
       } else {
-        timerDisplay.textContent = formatTime(remainingSeconds);
-        timerDisplay.classList.remove('overtime');
+        const lastMinutes = total - (cuts.at(-1) ?? 0) / MINUTE;
+        setText('schedule', parts.map(p => p.name + ' ' + (p.minutes ?? lastMinutes) + ' min').join(' · '));
       }
-      
-      document.body.classList.remove('warning', 'critical', 'expired');
-      
-      if (isExpired) {
-        document.body.classList.add('expired');
-      } else if (remainingSeconds <= CRITICAL_THRESHOLD && remainingSeconds > 0) {
-        document.body.classList.add('critical');
-      } else if (remainingSeconds <= WARNING_THRESHOLD && remainingSeconds > 0) {
-        document.body.classList.add('warning');
+      $('progress').style.width = Math.min(100, used / duration * 100) + '%';
+      const markers = $('boundaries');
+      if (markers.childElementCount !== cuts.length) {
+        markers.replaceChildren(...cuts.map(() => Object.assign(document.createElement('span'), {className: 'boundary'})));
       }
+      cuts.forEach((cut, i) => { markers.children[i].style.left = (cut / duration * 100) + '%'; });
+      if (group && !paused && previousRemaining > 0 && left <= 0 && left > -2000) chime();
+      previousRemaining = group ? left : undefined;
     }
 
-    function updatePlayPauseButton() {
-      if (isRunning && !isPaused) {
-        playIcon.style.display = 'none';
-        pauseIcon.style.display = 'block';
-      } else {
-        playIcon.style.display = 'block';
-        pauseIcon.style.display = 'none';
-      }
+    function enableAudio() {
+      if (!soundEnabled) return;
+      try {
+        audio ??= new AudioContext();
+        audio.resume().catch(() => {});
+      } catch { /* Audio is optional. */ }
     }
 
-    function tick() {
-      if (!isRunning || isPaused) return;
-      
+    function chime() {
+      if (!soundEnabled || audio?.state !== 'running') return;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      tone.connect(gain).connect(audio.destination);
+      tone.frequency.value = 660;
+      gain.gain.setValueAtTime(.12, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .45);
+      tone.start();
+      tone.stop(audio.currentTime + .45);
+    }
+
+    function needsWake() {
+      return !!group && !document.hidden;
+    }
+
+    async function updateWake() {
+      if (!needsWake()) {
+        if (wakeLock) await wakeLock.release().catch(() => {});
+        return;
+      }
+      if (wakeLock || requestingWake || !navigator.wakeLock) return;
+      requestingWake = true;
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        wakeLock = lock;
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+        if (!needsWake()) await lock.release();
+      } catch { /* Safari can decline a screen wake lock. */ }
+      finally { requestingWake = false; }
+    }
+
+    function saveGroup() {
+      store(GROUP_KEY, group ? JSON.stringify(group) : null);
+      render();
+      updateWake();
+    }
+
+    $('start').onclick = () => {
+      group = {...defaults, start: Date.now(), pause: null, cuts: plannedCuts(defaults)};
+      enableAudio();
+      saveGroup();
+    };
+    $('question').onclick = () => {
+      if (!group) return;
+      const used = elapsed(Date.now());
+      const index = group.cuts.findIndex(end => used < end);
+      if (index === -1 || index !== Number($('question').dataset.part)) {
+        render();
+        return;
+      }
+      group.cuts[index] = used;
+      saveGroup();
+    };
+    $('currentGroup').onclick = event => {
+      const button = event.target.closest('[data-adjust]');
+      if (!button) return;
+      const minutes = Number(button.dataset.adjust);
+      if (canAdjust(minutes, Date.now())) {
+        group.total += minutes;
+        saveGroup();
+      }
+    };
+    $('pause').onclick = () => {
       const now = Date.now();
-      const elapsed = Math.floor((now - startTime) / 1000);
-      
-      if (!isExpired) {
-        remainingSeconds = Math.max(0, totalSeconds - elapsed);
-        
-        const prevRemaining = remainingSeconds + 1;
-        
-        if (prevRemaining > WARNING_THRESHOLD && remainingSeconds <= WARNING_THRESHOLD) {
-          playWarningChime();
-        }
-        
-        if (prevRemaining > CRITICAL_THRESHOLD && remainingSeconds <= CRITICAL_THRESHOLD) {
-          playCriticalAlert();
-        }
-        
-        if (remainingSeconds === 0 && !isExpired) {
-          isExpired = true;
-          playExpiredAlarm();
-          setTimeout(() => {
-            document.body.classList.remove('expired');
-            document.body.classList.add('expired');
-          }, 3000);
-        }
-      } else {
-        overtimeSeconds = elapsed - totalSeconds;
+      if (!group || elapsed(now) >= group.total * MINUTE) return;
+      if (group.pause === null) group.pause = now;
+      else {
+        group.start += now - group.pause;
+        group.pause = null;
+        enableAudio();
       }
-      
-      updateDisplay();
+      saveGroup();
+    };
+    function nextGroup() {
+      group = null;
+      saveGroup();
+      $('start').focus();
+    }
+    $('next').onclick = nextGroup;
+
+    function partDraft() {
+      return Array.from($('parts').children, row => ({
+        name: row.querySelector('[type=text]').value.trim(),
+        minutes: row.querySelector('[type=number]')?.valueAsNumber ?? null
+      }));
     }
 
-    function startTimer() {
-      if (isRunning && !isPaused) return;
-      
-      if (isPaused && pausedAt) {
-        const pauseDuration = Date.now() - pausedAt;
-        startTime += pauseDuration;
-        isPaused = false;
-      } else {
-        startTime = Date.now();
-        isExpired = false;
-        overtimeSeconds = 0;
-      }
-      
-      isRunning = true;
-      timerInterval = setInterval(tick, 100);
-      updatePlayPauseButton();
+    function updateRemainder() {
+      const parts = partDraft();
+      const total = $('total').valueAsNumber;
+      const rest = total - parts.reduce((sum, part) => sum + (part.minutes ?? 0), 0);
+      const output = $('parts').querySelector('output');
+      output.textContent = rest > 0 ? rest + ' min igjen' : 'Ingen tid igjen';
+      $('total').setCustomValidity(rest < 1 ? 'Sett av minst ett minutt til siste del.' : '');
     }
 
-    function pauseTimer() {
-      if (!isRunning || isPaused) return;
-      
-      isPaused = true;
-      pausedAt = Date.now();
-      clearInterval(timerInterval);
-      updatePlayPauseButton();
-    }
-
-    function togglePlayPause() {
-      if (isRunning && !isPaused) {
-        pauseTimer();
-      } else {
-        startTimer();
-      }
-    }
-
-    function setDuration(minutes) {
-      clearInterval(timerInterval);
-      isRunning = false;
-      isPaused = false;
-      isExpired = false;
-      overtimeSeconds = 0;
-      
-      totalSeconds = minutes * 60;
-      remainingSeconds = totalSeconds;
-      localStorage.setItem('TimerDuration', minutes);
-      
-      presetBtns.forEach(btn => {
-        btn.classList.toggle('active', parseInt(btn.dataset.minutes) === minutes);
+    function drawParts(parts) {
+      const rows = parts.map((part, i) => {
+        const row = document.createElement('div');
+        row.className = 'part';
+        const last = i === parts.length - 1;
+        row.innerHTML = '<label>Del ' + (i + 1) + '<input type="text" maxlength="60" required></label>' +
+          (last ? '<output></output>' : '<label>Minutter<input type="number" min="1" max="179" inputmode="numeric" required></label>') +
+          '<button type="button">Fjern</button>';
+        row.querySelector('input').value = part.name;
+        if (!last) row.querySelector('[type=number]').value = part.minutes ?? '';
+        const remove = row.querySelector('button');
+        remove.disabled = parts.length === 1;
+        remove.setAttribute('aria-label', 'Fjern del ' + (i + 1));
+        remove.onclick = () => {
+          const remaining = partDraft().filter((_, j) => j !== i);
+          remaining.at(-1).minutes = null;
+          drawParts(remaining);
+        };
+        return row;
       });
-      
-      updateDisplay();
-      updatePlayPauseButton();
+      $('parts').replaceChildren(...rows);
+      updateRemainder();
     }
 
-    function adjustTime(minutes) {
-      if (isExpired) return;
-      
-      const adjustment = minutes * 60;
-      if (isRunning && !isPaused) {
-        totalSeconds += adjustment;
-        if (totalSeconds < 0) totalSeconds = 0;
-      } else {
-        totalSeconds += adjustment;
-        remainingSeconds += adjustment;
-        if (totalSeconds < 0) totalSeconds = 0;
-        if (remainingSeconds < 0) remainingSeconds = 0;
+    function fillForm(setup) {
+      $('examName').value = setup.name;
+      $('examSubtitle').value = setup.subtitle;
+      $('total').value = setup.total;
+      $('secondsWindow').value = setup.secondsWindow;
+      $('tint').checked = setup.tint;
+      drawParts(setup.parts);
+    }
+
+    $('addPart').onclick = () => {
+      const parts = partDraft();
+      const rest = $('total').valueAsNumber - parts.reduce((sum, p) => sum + (p.minutes ?? 0), 0);
+      parts.at(-1).minutes = Math.max(1, Math.floor(rest / 2));
+      parts.push({name: '', minutes: null});
+      drawParts(parts);
+      $('parts').lastElementChild.querySelector('input').focus();
+    };
+    $('met3').onclick = () => {
+      fillForm(met3());
+      $('sound').checked = false;
+    };
+    $('settings').onclick = () => {
+      fillForm(defaults);
+      $('sound').checked = soundEnabled;
+      setText('scope', group ? 'Oppsettet gjelder fra neste eksamen. Lydvalget gjelder med én gang.' : '');
+      setText('screenStatus', group && !wakeLock ? 'Skjermen kan låses automatisk. Sjekk Autolås i innstillingene på iPaden.' : '');
+      $('panel').showModal();
+      render();
+    };
+    $('close').onclick = () => $('panel').close();
+    $('total').oninput = updateRemainder;
+    $('parts').oninput = updateRemainder;
+    $('config').addEventListener('invalid', event => {
+      const section = event.target.closest('details');
+      if (section) section.open = true;
+    }, true);
+    $('config').onsubmit = event => {
+      event.preventDefault();
+      const fields = $('config').querySelectorAll('[type=text][required]');
+      for (const field of fields) {
+        field.value = field.value.trim();
+        if (!field.reportValidity()) return;
       }
-      
-      tick();
-      updateDisplay();
-    }
-
-    function restartTimer() {
-      clearInterval(timerInterval);
-      isRunning = false;
-      isPaused = false;
-      isExpired = false;
-      overtimeSeconds = 0;
-      remainingSeconds = totalSeconds;
-      
-      updateDisplay();
-      updatePlayPauseButton();
-    }
-
-    function toggleSound() {
-      soundEnabled = !soundEnabled;
-      soundStatus.textContent = soundEnabled ? 'On' : 'Off';
-      soundIcon.innerHTML = soundEnabled ? '&#128266;' : '&#128263;';
-      soundToggle.classList.toggle('active', soundEnabled);
-      localStorage.setItem('TimerSound', soundEnabled);
-    }
-
-    function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(err => {
-          console.log('Fullscreen not available');
-        });
-      } else {
-        document.exitFullscreen();
+      defaults = {
+        name: $('examName').value.trim(), subtitle: $('examSubtitle').value.trim(),
+        total: $('total').valueAsNumber, parts: partDraft(),
+        secondsWindow: $('secondsWindow').valueAsNumber, tint: $('tint').checked
+      };
+      soundEnabled = $('sound').checked;
+      store(SETUP_KEY, JSON.stringify(defaults));
+      store('TimerSound', soundEnabled);
+      enableAudio();
+      $('panel').close();
+      render();
+    };
+    $('end').onclick = () => {
+      if (confirm('Vil du avslutte denne eksamenen og gjøre klar til neste?')) {
+        $('panel').close();
+        nextGroup();
       }
-    }
-
-    function openSettings() {
-      settingsPanel.classList.add('open');
-      settingsOverlay.classList.add('open');
-    }
-
-    function closeSettingsPanel() {
-      settingsPanel.classList.remove('open');
-      settingsOverlay.classList.remove('open');
-    }
-
-    function loadPreferences() {
-      const savedDuration = localStorage.getItem('TimerDuration');
-      if (savedDuration) {
-        setDuration(parseInt(savedDuration));
-      } else {
-        setDuration(30); // Default
+    };
+    $('fullscreen').onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        $('settings').click();
+        setText('screenStatus', 'Safari kunne ikke åpne fullskjerm i dette vinduet.');
       }
-      
-      const savedSound = localStorage.getItem('TimerSound');
-      if (savedSound !== null) {
-        soundEnabled = savedSound === 'true';
-        soundStatus.textContent = soundEnabled ? 'On' : 'Off';
-        soundIcon.innerHTML = soundEnabled ? '&#128266;' : '&#128263;';
-        soundToggle.classList.toggle('active', soundEnabled);
+    };
+    function updateFullscreen() {
+      $('fullscreen').hidden = !document.fullscreenEnabled;
+      const full = !!document.fullscreenElement;
+      setText('fullscreen', full ? 'Avslutt fullskjerm' : 'Fullskjerm');
+      $('fullscreen').setAttribute('aria-pressed', String(full));
+    }
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    updateFullscreen();
+    document.addEventListener('keydown', event => {
+      if ($('panel').open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      if (event.code === 'KeyF' && document.fullscreenEnabled) $('fullscreen').click();
+      if (event.code === 'Space' && !event.target.closest('button, input')) {
+        event.preventDefault();
+        const control = group ? $('pause') : $('start');
+        if (!control.hidden) control.click();
       }
-    }
-
-    function init() {
-      loadPreferences();
-      updateDisplay();
-      
-      playPauseBtn.addEventListener('click', togglePlayPause);
-      settingsBtn.addEventListener('click', openSettings);
-      closeSettings.addEventListener('click', closeSettingsPanel);
-      settingsOverlay.addEventListener('click', closeSettingsPanel);
-      
-      presetBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          setDuration(parseInt(btn.dataset.minutes));
-        });
-      });
-      
-      adjustBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          adjustTime(parseInt(btn.dataset.adjust));
-        });
-      });
-      
-      setCustomBtn.addEventListener('click', () => {
-        const minutes = parseInt(customMinutesInput.value);
-        if (minutes > 0 && minutes <= 180) {
-          setDuration(minutes);
-          customMinutesInput.value = '';
-        }
-      });
-      
-      customMinutesInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-          setCustomBtn.click();
-        }
-      });
-      
-      restartBtn.addEventListener('click', restartTimer);
-      soundToggle.addEventListener('click', toggleSound);
-      fullscreenToggle.addEventListener('click', toggleFullscreen);
-      
-      document.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
-          e.preventDefault();
-          togglePlayPause();
-        } else if (e.code === 'Escape') {
-          closeSettingsPanel();
-        } else if (e.code === 'KeyF') {
-          toggleFullscreen();
-        }
-      });
-    }
-
-    init();
+    });
+    window.addEventListener('storage', event => {
+      if (event.key === GROUP_KEY || event.key === null) group = restoreGroup();
+      defaults = preferences();
+      soundEnabled = saved('TimerSound') === 'true';
+      render();
+      updateWake();
+    });
+    function refresh() { render(); updateWake(); }
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    setInterval(() => {
+      if (group && group.pause === null && !document.hidden) render();
+    }, 250);
+    refresh();
   </script>
 </body>
 </html>
-
